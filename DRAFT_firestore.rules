@@ -1,0 +1,527 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Reusable Hardened Helpers
+    // =========================================================================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isEmailVerified() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isOwner() {
+      return isEmailVerified() && (
+        ('email' in request.auth.token &&
+          request.auth.token.email is string &&
+          request.auth.token.email.lower() == 'cp4472304@gmail.com') ||
+        isAdmin()
+      );
+    }
+
+    function isValidEmailFormat(val) {
+      return val is string &&
+        val.size() >= 3 &&
+        val.size() <= 160 &&
+        val.matches('^[^ @]+@[^ @]+\\.[^ @]+$');
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidStringList(listVal, maxItems, maxItemLen) {
+      return listVal is list &&
+        listVal.size() <= maxItems &&
+        (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= maxItemLen));
+    }
+
+    function isValidCapabilitiesList(listVal) {
+      return listVal is list &&
+        listVal.size() <= 12 &&
+        (
+          listVal.size() == 0 ||
+          (
+            listVal[0] is map &&
+            listVal[0].keys().hasAll(['group', 'items']) &&
+            listVal[0].keys().hasOnly(['group', 'items']) &&
+            listVal[0].group is string &&
+            listVal[0].group.size() <= 120 &&
+            isValidStringList(listVal[0].items, 30, 100)
+          )
+        );
+    }
+
+    function isValidPrinciplesList(listVal) {
+      return listVal is list &&
+        listVal.size() <= 10 &&
+        (
+          listVal.size() == 0 ||
+          (
+            listVal[0] is map &&
+            listVal[0].keys().hasAll(['number', 'title', 'description']) &&
+            listVal[0].keys().hasOnly(['number', 'title', 'description']) &&
+            listVal[0].number is string && listVal[0].number.size() <= 20 &&
+            listVal[0].title is string && listVal[0].title.size() <= 160 &&
+            listVal[0].description is string && listVal[0].description.size() <= 800
+          )
+        );
+    }
+
+    function isValidMetricsList(listVal) {
+      return listVal is list &&
+        listVal.size() <= 8 &&
+        (
+          listVal.size() == 0 ||
+          (
+            listVal[0] is map &&
+            listVal[0].keys().hasAll(['id', 'value', 'label', 'context']) &&
+            listVal[0].keys().hasOnly(['id', 'value', 'label', 'context']) &&
+            listVal[0].id is string && listVal[0].id.size() <= 128 &&
+            listVal[0].value is string && listVal[0].value.size() <= 60 &&
+            listVal[0].label is string && listVal[0].label.size() <= 120 &&
+            listVal[0].context is string && listVal[0].context.size() <= 240
+          )
+        );
+    }
+
+    function isValidEducationList(listVal) {
+      return listVal is list &&
+        listVal.size() <= 25 &&
+        (
+          listVal.size() == 0 ||
+          (
+            listVal[0] is map &&
+            listVal[0].keys().hasAll(['id', 'level', 'institution', 'degree', 'period', 'location']) &&
+            listVal[0].keys().hasOnly(['id', 'level', 'institution', 'degree', 'period', 'location', 'grade', 'highlights']) &&
+            listVal[0].id is string && listVal[0].id.size() <= 128 &&
+            listVal[0].level in ['College / University', 'School', 'Diploma / Bootcamp'] &&
+            listVal[0].institution is string && listVal[0].institution.size() <= 200 &&
+            listVal[0].degree is string && listVal[0].degree.size() <= 200 &&
+            listVal[0].period is string && listVal[0].period.size() <= 60 &&
+            listVal[0].location is string && listVal[0].location.size() <= 160 &&
+            isValidOptionalString(listVal[0], 'grade', 60) &&
+            isValidOptionalString(listVal[0], 'highlights', 1000)
+          )
+        );
+    }
+
+    function isValidExperienceList(listVal) {
+      return listVal is list &&
+        listVal.size() <= 25 &&
+        (
+          listVal.size() == 0 ||
+          (
+            listVal[0] is map &&
+            listVal[0].keys().hasAll(['id', 'period', 'role', 'company', 'location', 'impact']) &&
+            listVal[0].keys().hasOnly(['id', 'period', 'role', 'company', 'location', 'impact']) &&
+            listVal[0].id is string && listVal[0].id.size() <= 128 &&
+            listVal[0].period is string && listVal[0].period.size() <= 60 &&
+            listVal[0].role is string && listVal[0].role.size() <= 160 &&
+            listVal[0].company is string && listVal[0].company.size() <= 160 &&
+            listVal[0].location is string && listVal[0].location.size() <= 160 &&
+            listVal[0].impact is string && listVal[0].impact.size() <= 1000
+          )
+        );
+    }
+
+    function isValidCustomLinksList(listVal) {
+      return listVal is list &&
+        listVal.size() <= 30 &&
+        (
+          listVal.size() == 0 ||
+          (
+            listVal[0] is map &&
+            listVal[0].keys().hasAll(['id', 'label', 'url']) &&
+            listVal[0].keys().hasOnly(['id', 'label', 'url']) &&
+            listVal[0].id is string && listVal[0].id.size() <= 128 &&
+            listVal[0].label is string && listVal[0].label.size() <= 100 &&
+            listVal[0].url is string && listVal[0].url.size() <= 500
+          )
+        );
+    }
+
+    function isValidProjectMetricsList(listVal) {
+      return listVal is list &&
+        listVal.size() <= 8 &&
+        (
+          listVal.size() == 0 ||
+          (
+            listVal[0] is map &&
+            listVal[0].keys().hasAll(['value', 'label']) &&
+            listVal[0].keys().hasOnly(['value', 'label']) &&
+            listVal[0].value is string && listVal[0].value.size() <= 60 &&
+            listVal[0].label is string && listVal[0].label.size() <= 120
+          )
+        );
+    }
+
+    // =========================================================================
+    // Entity Validation Blueprints (Anti-Update-Gap)
+    // =========================================================================
+    function isValidPortfolio(data) {
+      return data.keys().hasAll(['ownerUid', 'name', 'headline', 'email', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'ownerUid', 'name', 'role', 'location', 'availability', 'headline',
+          'lead', 'portraitUrl', 'portraitCaption', 'showPortrait',
+          'aiCharacterBehavior', 'showAiCharacter', 'email', 'phone',
+          'aboutHeading', 'aboutParagraphs', 'capabilities', 'principles',
+          'metrics', 'projectCategories', 'education', 'experienceHeading', 'experience', 'testimonial', 'socials',
+          'customLinks', 'updatedAt'
+        ]) &&
+        data.ownerUid is string &&
+        data.ownerUid.size() >= 1 &&
+        data.ownerUid.size() <= 128 &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 120 &&
+        data.headline is string &&
+        data.headline.size() >= 1 &&
+        data.headline.size() <= 300 &&
+        isValidEmailFormat(data.email) &&
+        data.updatedAt is timestamp &&
+        isValidOptionalString(data, 'role', 160) &&
+        isValidOptionalString(data, 'location', 160) &&
+        isValidOptionalString(data, 'availability', 240) &&
+        isValidOptionalString(data, 'lead', 1500) &&
+        isValidOptionalString(data, 'portraitUrl', 350000) &&
+        isValidOptionalString(data, 'portraitCaption', 240) &&
+        (!('showPortrait' in data) || data.showPortrait is bool) &&
+        (!('aiCharacterBehavior' in data) || data.aiCharacterBehavior in ['moving', 'fixed']) &&
+        (!('showAiCharacter' in data) || data.showAiCharacter is bool) &&
+        isValidOptionalString(data, 'phone', 40) &&
+        isValidOptionalString(data, 'aboutHeading', 240) &&
+        isValidOptionalString(data, 'experienceHeading', 240) &&
+        (!('aboutParagraphs' in data) || isValidStringList(data.aboutParagraphs, 12, 2000)) &&
+        (!('capabilities' in data) || isValidCapabilitiesList(data.capabilities)) &&
+        (!('principles' in data) || isValidPrinciplesList(data.principles)) &&
+        (!('metrics' in data) || isValidMetricsList(data.metrics)) &&
+        (!('projectCategories' in data) || isValidStringList(data.projectCategories, 20, 80)) &&
+        (!('education' in data) || isValidEducationList(data.education)) &&
+        (!('experience' in data) || isValidExperienceList(data.experience)) &&
+        (!('customLinks' in data) || isValidCustomLinksList(data.customLinks)) &&
+        (
+          !('testimonial' in data) ||
+          (
+            data.testimonial is map &&
+            data.testimonial.keys().hasAll(['quote', 'author', 'role', 'organization']) &&
+            data.testimonial.keys().hasOnly(['quote', 'author', 'role', 'organization']) &&
+            data.testimonial.quote is string && data.testimonial.quote.size() <= 1200 &&
+            data.testimonial.author is string && data.testimonial.author.size() <= 120 &&
+            data.testimonial.role is string && data.testimonial.role.size() <= 160 &&
+            data.testimonial.organization is string && data.testimonial.organization.size() <= 160
+          )
+        ) &&
+        (
+          !('socials' in data) ||
+          (
+            data.socials is map &&
+            data.socials.keys().hasOnly(['github', 'linkedin', 'dribbble', 'twitter']) &&
+            isValidOptionalString(data.socials, 'github', 500) &&
+            isValidOptionalString(data.socials, 'linkedin', 500) &&
+            isValidOptionalString(data.socials, 'dribbble', 500) &&
+            isValidOptionalString(data.socials, 'twitter', 500)
+          )
+        );
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll(['ownerUid', 'title', 'category', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'ownerUid', 'order', 'title', 'subtitle', 'category', 'year',
+          'client', 'role', 'duration', 'teamSize', 'imageUrl', 'galleryImages',
+          'visualType', 'summary', 'challenge', 'approach', 'outcome',
+          'deliverables', 'languages', 'metrics', 'liveUrl', 'repoUrl', 'updatedAt'
+        ]) &&
+        data.ownerUid is string &&
+        data.ownerUid.size() >= 1 &&
+        data.ownerUid.size() <= 128 &&
+        data.title is string &&
+        data.title.size() >= 1 &&
+        data.title.size() <= 160 &&
+        data.category is string &&
+        data.category.size() >= 1 &&
+        data.category.size() <= 80 &&
+        data.updatedAt is timestamp &&
+        (!('order' in data) || (data.order is number && data.order >= 0 && data.order <= 10000)) &&
+        isValidOptionalString(data, 'subtitle', 320) &&
+        isValidOptionalString(data, 'year', 20) &&
+        isValidOptionalString(data, 'client', 140) &&
+        isValidOptionalString(data, 'role', 140) &&
+        isValidOptionalString(data, 'duration', 60) &&
+        isValidOptionalString(data, 'teamSize', 60) &&
+        isValidOptionalString(data, 'imageUrl', 350000) &&
+        (!('galleryImages' in data) || isValidStringList(data.galleryImages, 4, 350000)) &&
+        (!('visualType' in data) || data.visualType in ['photo', 'specimen']) &&
+        isValidOptionalString(data, 'summary', 1500) &&
+        isValidOptionalString(data, 'challenge', 2000) &&
+        isValidOptionalString(data, 'approach', 2000) &&
+        isValidOptionalString(data, 'outcome', 2000) &&
+        (!('deliverables' in data) || isValidStringList(data.deliverables, 20, 120)) &&
+        (!('languages' in data) || isValidStringList(data.languages, 20, 60)) &&
+        (!('metrics' in data) || isValidProjectMetricsList(data.metrics)) &&
+        isValidOptionalString(data, 'liveUrl', 500) &&
+        isValidOptionalString(data, 'repoUrl', 500);
+    }
+
+    function isValidCertificate(data) {
+      return data.keys().hasAll(['ownerUid', 'title', 'issuer', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'ownerUid', 'order', 'title', 'issuer', 'year',
+          'credentialId', 'credentialUrl', 'imageUrl', 'updatedAt'
+        ]) &&
+        data.ownerUid is string &&
+        data.ownerUid.size() >= 1 &&
+        data.ownerUid.size() <= 128 &&
+        data.title is string &&
+        data.title.size() >= 1 &&
+        data.title.size() <= 200 &&
+        data.issuer is string &&
+        data.issuer.size() >= 1 &&
+        data.issuer.size() <= 160 &&
+        data.updatedAt is timestamp &&
+        (!('order' in data) || (data.order is number && data.order >= 0 && data.order <= 10000)) &&
+        isValidOptionalString(data, 'year', 20) &&
+        isValidOptionalString(data, 'credentialId', 120) &&
+        isValidOptionalString(data, 'credentialUrl', 500) &&
+        isValidOptionalString(data, 'imageUrl', 350000);
+    }
+
+    function isValidInquiry(data) {
+      return data.keys().hasAll(['name', 'email', 'scope', 'message', 'source', 'submittedAt', 'createdAt']) &&
+        data.keys().hasOnly(['name', 'email', 'scope', 'message', 'source', 'chatContext', 'replyStatus', 'submittedAt', 'createdAt']) &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 120 &&
+        isValidEmailFormat(data.email) &&
+        data.scope is string &&
+        data.scope.size() >= 1 &&
+        data.scope.size() <= 80 &&
+        data.message is string &&
+        data.message.size() >= 1 &&
+        data.message.size() <= 2500 &&
+        data.source in ['chatbot', 'contact-form'] &&
+        isValidOptionalString(data, 'chatContext', 1500) &&
+        (!('replyStatus' in data) || data.replyStatus == 'pending_approval') &&
+        data.submittedAt is string &&
+        data.submittedAt.size() >= 1 &&
+        data.submittedAt.size() <= 40 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidInquiryReplyUpdate(data) {
+      return (!('replyStatus' in data) || data.replyStatus in ['pending_approval', 'sent', 'rejected']) &&
+        isValidOptionalString(data, 'aiDraftSubject', 180) &&
+        isValidOptionalString(data, 'aiDraftBody', 4000) &&
+        isValidOptionalString(data, 'draftedAt', 60) &&
+        isValidOptionalString(data, 'sentAt', 60) &&
+        (!('sentVia' in data) || data.sentVia in ['resend', 'mailto', 'manual']) &&
+        isValidOptionalString(data, 'ownerNote', 500);
+    }
+
+    function isValidClientFeedback(data) {
+      return data.keys().hasAll(['author', 'role', 'organization', 'rating', 'quote', 'submittedAt', 'createdAt']) &&
+        data.keys().hasOnly(['author', 'role', 'organization', 'projectName', 'rating', 'quote', 'submittedAt', 'createdAt']) &&
+        data.author is string &&
+        data.author.size() >= 1 &&
+        data.author.size() <= 120 &&
+        data.role is string &&
+        data.role.size() >= 1 &&
+        data.role.size() <= 160 &&
+        data.organization is string &&
+        data.organization.size() >= 1 &&
+        data.organization.size() <= 160 &&
+        isValidOptionalString(data, 'projectName', 140) &&
+        data.rating is int &&
+        data.rating >= 1 &&
+        data.rating <= 5 &&
+        data.quote is string &&
+        data.quote.size() >= 5 &&
+        data.quote.size() <= 1200 &&
+        data.submittedAt is string &&
+        data.submittedAt.size() >= 1 &&
+        data.submittedAt.size() <= 40 &&
+        data.createdAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Match Blocks
+    // =========================================================================
+    // Startup connection check document
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Admin lookup registry (server/console managed only)
+    match /admins/{adminUid} {
+      allow read, write: if false;
+    }
+
+    // Public portfolio profile; owner-only mutations
+    match /portfolios/{portfolioId} {
+      allow get: if isValidId(portfolioId);
+      allow list: if false;
+
+      allow create: if isValidId(portfolioId) &&
+        portfolioId == 'main' &&
+        isOwner() &&
+        isValidPortfolio(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(portfolioId) &&
+        portfolioId == 'main' &&
+        isOwner() &&
+        isValidPortfolio(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'role', 'location', 'availability', 'headline', 'lead',
+          'portraitUrl', 'portraitCaption', 'showPortrait',
+          'aiCharacterBehavior', 'showAiCharacter', 'email', 'phone',
+          'aboutHeading', 'aboutParagraphs', 'capabilities', 'principles',
+          'metrics', 'projectCategories', 'education', 'experienceHeading', 'experience', 'testimonial', 'socials',
+          'customLinks', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(portfolioId) && portfolioId == 'main' && isOwner();
+
+      // Master Gate Subcollection: Portfolio Projects (publicly readable; owner-only writes)
+      match /projects/{projectId} {
+        allow get: if isValidId(portfolioId) && isValidId(projectId) && portfolioId == 'main';
+        allow list: if portfolioId == 'main';
+
+        allow create: if isValidId(portfolioId) &&
+          isValidId(projectId) &&
+          portfolioId == 'main' &&
+          isOwner() &&
+          isValidProject(incoming()) &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().updatedAt == request.time &&
+          get(/databases/$(database)/documents/portfolios/$(portfolioId)).data.ownerUid == request.auth.uid;
+
+        allow update: if isValidId(portfolioId) &&
+          isValidId(projectId) &&
+          portfolioId == 'main' &&
+          isOwner() &&
+          isValidProject(incoming()) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().updatedAt == request.time &&
+          get(/databases/$(database)/documents/portfolios/$(portfolioId)).data.ownerUid == request.auth.uid &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'order', 'title', 'subtitle', 'category', 'year', 'client', 'role',
+            'duration', 'teamSize', 'imageUrl', 'galleryImages', 'visualType',
+            'summary', 'challenge', 'approach', 'outcome', 'deliverables',
+            'languages', 'metrics', 'liveUrl', 'repoUrl', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(portfolioId) &&
+          isValidId(projectId) &&
+          portfolioId == 'main' &&
+          isOwner() &&
+          get(/databases/$(database)/documents/portfolios/$(portfolioId)).data.ownerUid == request.auth.uid;
+      }
+
+      // Master Gate Subcollection: Portfolio Certificates (publicly readable; owner-only writes)
+      match /certificates/{certId} {
+        allow get: if isValidId(portfolioId) && isValidId(certId) && portfolioId == 'main';
+        allow list: if portfolioId == 'main';
+
+        allow create: if isValidId(portfolioId) &&
+          isValidId(certId) &&
+          portfolioId == 'main' &&
+          isOwner() &&
+          isValidCertificate(incoming()) &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().updatedAt == request.time &&
+          get(/databases/$(database)/documents/portfolios/$(portfolioId)).data.ownerUid == request.auth.uid;
+
+        allow update: if isValidId(portfolioId) &&
+          isValidId(certId) &&
+          portfolioId == 'main' &&
+          isOwner() &&
+          isValidCertificate(incoming()) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().updatedAt == request.time &&
+          get(/databases/$(database)/documents/portfolios/$(portfolioId)).data.ownerUid == request.auth.uid &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'order', 'title', 'issuer', 'year', 'credentialId',
+            'credentialUrl', 'imageUrl', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(portfolioId) &&
+          isValidId(certId) &&
+          portfolioId == 'main' &&
+          isOwner() &&
+          get(/databases/$(database)/documents/portfolios/$(portfolioId)).data.ownerUid == request.auth.uid;
+      }
+
+      // Client Endorsements & Feedback Subcollection (publicly readable & submittable; owner-only delete)
+      match /clientFeedback/{feedbackId} {
+        allow get: if isValidId(portfolioId) && isValidId(feedbackId) && portfolioId == 'main';
+        allow list: if portfolioId == 'main';
+
+        allow create: if isValidId(portfolioId) &&
+          isValidId(feedbackId) &&
+          portfolioId == 'main' &&
+          isValidClientFeedback(incoming()) &&
+          incoming().createdAt == request.time;
+
+        allow update: if false;
+
+        allow delete: if isValidId(portfolioId) &&
+          isValidId(feedbackId) &&
+          portfolioId == 'main' &&
+          isOwner();
+      }
+    }
+
+    // Visitor Contact Inquiries: public create (strictly validated), private to verified owner
+    match /inquiries/{inquiryId} {
+      allow get: if isValidId(inquiryId) && isOwner();
+      allow list: if isOwner();
+
+      allow create: if isValidId(inquiryId) &&
+        isValidInquiry(incoming()) &&
+        incoming().createdAt == request.time;
+
+      allow update: if isValidId(inquiryId) &&
+        isOwner() &&
+        isValidInquiryReplyUpdate(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'replyStatus', 'aiDraftSubject', 'aiDraftBody', 'draftedAt',
+          'sentAt', 'sentVia', 'ownerNote'
+        ]);
+      allow delete: if isValidId(inquiryId) && isOwner();
+    }
+  }
+}

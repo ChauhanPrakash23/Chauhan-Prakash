@@ -1,0 +1,484 @@
+{
+  "entities": {
+    "PortfolioProfile": {
+      "title": "PortfolioProfile",
+      "description": "Public portfolio profile, hero, narrative, skills, education, experience, and contact metadata owned by the portfolio creator.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "UID of the verified owner who created/maintains the portfolio.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "description": "Portfolio owner display name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "description": "Professional role or title.",
+          "maxLength": 160
+        },
+        "location": {
+          "type": "string",
+          "description": "City and country.",
+          "maxLength": 160
+        },
+        "availability": {
+          "type": "string",
+          "description": "Current availability notice.",
+          "maxLength": 240
+        },
+        "headline": {
+          "type": "string",
+          "description": "Hero headline.",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "lead": {
+          "type": "string",
+          "description": "Hero introduction paragraph.",
+          "maxLength": 1500
+        },
+        "portraitUrl": {
+          "type": "string",
+          "description": "Portrait image path or compressed data URI.",
+          "maxLength": 350000
+        },
+        "portraitCaption": {
+          "type": "string",
+          "description": "Caption below portrait.",
+          "maxLength": 240
+        },
+        "showPortrait": {
+          "type": "boolean",
+          "description": "Controls whether the profile portrait is shown to portfolio visitors and clients."
+        },
+        "aiCharacterBehavior": {
+          "type": "string",
+          "enum": ["moving", "fixed"],
+          "description": "Controls whether the 4K AI partner character follows the cursor or stays fixed at bottom-right."
+        },
+        "showAiCharacter": {
+          "type": "boolean",
+          "description": "Controls whether the 4K AI partner character is enabled for visitors."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Public business contact email.",
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "description": "Public business mobile or phone number.",
+          "maxLength": 40
+        },
+        "aboutHeading": {
+          "type": "string",
+          "description": "About section headline.",
+          "maxLength": 240
+        },
+        "aboutParagraphs": {
+          "type": "array",
+          "description": "About narrative paragraphs."
+        },
+        "capabilities": {
+          "type": "array",
+          "description": "Grouped skills and capabilities."
+        },
+        "principles": {
+          "type": "array",
+          "description": "Numbered design and engineering principles."
+        },
+        "metrics": {
+          "type": "array",
+          "description": "Key proof metrics strip."
+        },
+        "projectCategories": {
+          "type": "array",
+          "description": "Custom project categories and engagement scopes shown in Selected Work."
+        },
+        "education": {
+          "type": "array",
+          "description": "College, university, and school education records."
+        },
+        "experienceHeading": {
+          "type": "string",
+          "description": "Experience section headline.",
+          "maxLength": 240
+        },
+        "experience": {
+          "type": "array",
+          "description": "Career timeline entries."
+        },
+        "testimonial": {
+          "type": "object",
+          "description": "Client endorsement quote and attribution."
+        },
+        "socials": {
+          "type": "object",
+          "description": "Standard social profile URLs."
+        },
+        "customLinks": {
+          "type": "array",
+          "description": "Custom links added by the owner."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last owner update."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "name",
+        "headline",
+        "email",
+        "updatedAt"
+      ]
+    },
+    "PortfolioProject": {
+      "title": "PortfolioProject",
+      "description": "Showcase project or case study belonging to the portfolio.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "order": {
+          "type": "number",
+          "description": "Display sort order."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 320
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Project category or engagement scope."
+        },
+        "year": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "client": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "role": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "duration": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "teamSize": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 350000
+        },
+        "galleryImages": {
+          "type": "array",
+          "description": "Optional additional project screenshots."
+        },
+        "visualType": {
+          "type": "string",
+          "enum": [
+            "photo",
+            "specimen"
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "challenge": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "approach": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "outcome": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "deliverables": {
+          "type": "array",
+          "description": "Project deliverables list."
+        },
+        "languages": {
+          "type": "array",
+          "description": "Programming languages and core frameworks used in the project."
+        },
+        "metrics": {
+          "type": "array",
+          "description": "Project outcome metrics."
+        },
+        "liveUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "repoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "title",
+        "category",
+        "updatedAt"
+      ]
+    },
+    "PortfolioCertificate": {
+      "title": "PortfolioCertificate",
+      "description": "Verified certificate or license with optional scan image.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "order": {
+          "type": "number"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "issuer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "year": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "credentialId": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "credentialUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 350000
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "title",
+        "issuer",
+        "updatedAt"
+      ]
+    },
+    "ContactInquiry": {
+      "title": "ContactInquiry",
+      "description": "Visitor contact message submitted via form or AI assistant; private to the portfolio owner.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2500
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "chatbot",
+            "contact-form"
+          ]
+        },
+        "chatContext": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "replyStatus": {
+          "type": "string",
+          "enum": [
+            "pending_approval",
+            "sent",
+            "rejected"
+          ]
+        },
+        "aiDraftSubject": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "aiDraftBody": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "draftedAt": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "sentAt": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "sentVia": {
+          "type": "string",
+          "enum": [
+            "resend",
+            "mailto",
+            "manual"
+          ]
+        },
+        "ownerNote": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "submittedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "name",
+        "email",
+        "scope",
+        "message",
+        "source",
+        "submittedAt",
+        "createdAt"
+      ]
+    },
+    "ClientFeedback": {
+      "title": "ClientFeedback",
+      "description": "Public client endorsement and feedback submitted by clients for the Client Feedback section.",
+      "type": "object",
+      "properties": {
+        "author": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "organization": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "projectName": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "rating": {
+          "type": "number"
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1200
+        },
+        "submittedAt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "author",
+        "role",
+        "organization",
+        "rating",
+        "quote",
+        "submittedAt",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/portfolios/{portfolioId}": {
+      "schema": {
+        "$ref": "#/entities/PortfolioProfile"
+      },
+      "description": "Main public portfolio document (ID: main). Publicly readable, writable only by the verified owner."
+    },
+    "/portfolios/{portfolioId}/projects/{projectId}": {
+      "schema": {
+        "$ref": "#/entities/PortfolioProject"
+      },
+      "description": "Portfolio project case studies subcollection. Publicly readable, writable only by the verified owner."
+    },
+    "/portfolios/{portfolioId}/certificates/{certId}": {
+      "schema": {
+        "$ref": "#/entities/PortfolioCertificate"
+      },
+      "description": "Portfolio certificates subcollection. Publicly readable, writable only by the verified owner."
+    },
+    "/portfolios/{portfolioId}/clientFeedback/{feedbackId}": {
+      "schema": {
+        "$ref": "#/entities/ClientFeedback"
+      },
+      "description": "Client endorsements and feedback entries. Publicly readable, anyone can submit a valid endorsement, and only the verified owner can delete."
+    },
+    "/inquiries/{inquiryId}": {
+      "schema": {
+        "$ref": "#/entities/ContactInquiry"
+      },
+      "description": "Client inquiries. Anyone can create a valid inquiry; only the verified owner can read or delete inquiries."
+    }
+  }
+}
